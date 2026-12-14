@@ -43,7 +43,7 @@ O protótipo utiliza dois microcontroladores **ESP32** comunicando-se via rede l
 
 ---
 
-## 🚀 Como Executar
+## Como Executar
 
 ### 1. Preparação do Ambiente
 1. Instale o firmware **MicroPython** atualizado em ambas as placas ESP32.
