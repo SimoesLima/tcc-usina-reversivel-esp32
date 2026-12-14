@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Usina Reversível — Painel de Controle</title>
+<!-- Fontes opcionais: não bloqueiam a página; sem internet (modo AP) cai para a fonte do sistema -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root{--bg:#0D1B2A;--panel:#13293D;--raised:#17324A;--line:#244057;--text:#E8EEF2;--dim:#8FA5B8;
+    --amber:#F2A365;--amber-dim:#6B5238;--cyan:#4ECDC4;--cyan-dim:#2C5A56;--violet:#B39DDB;--red:#E56B6F;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;padding:32px 24px 60px}
+  .wrap{max-width:1100px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+  header h1{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:600}
+  header p{color:var(--dim);font-size:13px;margin-top:4px}
+  .conn{font-size:12px;color:var(--cyan)}
+  .hero{background:linear-gradient(135deg,var(--raised),var(--panel));border:1px solid var(--line);border-radius:18px;padding:36px 40px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap}
+  .label{font-size:12px;color:var(--dim);margin-bottom:10px}
+  .mode-pill{display:inline-flex;align-items:center;gap:10px;font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:600}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 6px var(--cyan-dim)}
+  .dot.bombeando{background:var(--amber);box-shadow:0 0 0 6px var(--amber-dim)}
+  .dot.aguardando{background:var(--dim);box-shadow:0 0 0 6px #2a3d4d}
+  .sub{color:var(--dim);font-size:14px;margin-top:10px}
+  .hero-v{text-align:right}
+  .hero-v .value{font-family:'Space Grotesk',sans-serif;font-size:52px;font-weight:700;line-height:1;color:var(--amber)}
+  .hero-v .value span{font-size:20px;font-weight:500;color:var(--dim);margin-left:4px}
+  .bar{width:220px;height:6px;background:var(--line);border-radius:3px;margin-top:14px;position:relative;display:inline-block}
+  .bar .fill{height:100%;border-radius:3px;transition:width .6s ease;background:var(--amber)}
+  .bar .marker{position:absolute;top:-4px;left:66.6%;width:2px;height:14px;background:var(--dim)}
+  .bar .marker::after{content:'12V';position:absolute;top:18px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--dim)}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-bottom:16px}
+  .c2{grid-column:span 2}.c3{grid-column:span 3}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .big{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:600}
+  .note{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.4}
+  .row{display:flex;align-items:center;gap:16px}
+  .icon{width:44px;height:44px;border-radius:10px;background:var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--dim);transition:background .3s,color .3s}
+  .icon svg{width:22px;height:22px}
+  .on .icon{background:var(--cyan-dim);color:var(--cyan)}
+  .pump.on .icon{background:var(--amber-dim);color:var(--amber)}
+  .pump.on .icon svg{animation:spin 1.2s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .tank{position:relative;width:64px;height:110px;border:2px solid var(--line);border-radius:8px 8px 14px 14px;overflow:hidden;background:#0f2234;flex-shrink:0}
+  .tank.nosensor{border-style:dashed}
+  .water{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(var(--cyan),#2f9c95);opacity:.85;transition:height .8s ease}
+  .tank.low .water{background:linear-gradient(var(--amber),#c27a3c)}
+  .mark{position:absolute;left:0;right:0;border-top:1px dashed var(--dim);opacity:.55}
+  .mark.full{top:8%}.mark.lowm{bottom:20%}
+  .sensors{list-style:none;font-size:12px;color:var(--dim);display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .sensor{display:flex;align-items:center;gap:8px}
+  .sensor i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+  .sensor.on i{background:var(--cyan);box-shadow:0 0 0 3px var(--cyan-dim)}
+  .sensor.on.warn i{background:var(--amber);box-shadow:0 0 0 3px var(--amber-dim)}
+  .gate-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+  .pipe{stroke:currentColor}
+  .gate-line{opacity:1;transition:opacity .3s}
+  .on .gate-line{opacity:.1}
+  .gen{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end}
+  .gen .v{font-family:'Space Grotesk',sans-serif;font-size:34px;font-weight:700;color:var(--cyan);line-height:1}
+  .gen .v span{font-size:15px;font-weight:500;color:var(--dim);margin-left:3px}
+  .gen .bar{width:140px;margin:0}
+  .gen .fill{background:var(--cyan)}
+  .chart-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;margin-top:16px}
+  .chart-panel .head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px;flex-wrap:wrap;gap:8px}
+  .chart-panel h2{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:600}
+  .legend{font-size:12px;color:var(--dim);display:flex;gap:16px;flex-wrap:wrap}
+  .sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .chart-wrap{height:220px}
+  #chart{width:100%;height:100%;display:block}
+  .seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px}
+  .seg button{background:none;border:0;color:var(--dim);font:500 12px 'Inter',sans-serif;padding:5px 10px;border-radius:5px;cursor:pointer}
+  .seg button.on{background:var(--raised);color:var(--text)}
+  .btn{margin-top:14px;width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--text);font:600 14px 'Inter',sans-serif;cursor:pointer;transition:background .2s,border-color .2s}
+  .btn:hover{border-color:var(--cyan)}
+  .btn.active{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan)}
+  footer{margin-top:28px;text-align:center;font-size:12px;color:var(--dim)}
+  @media(max-width:800px){.c2,.c3{grid-column:span 6}.hero{flex-direction:column;align-items:flex-start}.hero-v{text-align:left}}
+  .manual-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .manual-row .btn{margin-top:0;font-size:13px}
+  .btn.danger{border-color:var(--red);color:var(--red)}
+  .dur{margin-top:12px;font-size:13px;color:var(--dim)}
+  .dur input{width:60px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 8px;font:inherit}
+  .diag{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  .diag td{padding:9px 0;border-bottom:1px solid var(--line)}
+  .diag td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .dot.erro{background:var(--red);box-shadow:0 0 0 6px #5b2b2d}
+  @media(max-width:800px){.manual-row{grid-template-columns:repeat(2,1fr)}}
+  .boost.on{border-color:var(--cyan)}
+  .boost.on .big{color:var(--cyan)}
+  .boost.on .icon path:not(:first-child){animation:wave 1.2s ease-in-out infinite}
+  .boost.on .icon path:nth-child(3){animation-delay:.2s}
+  .boost.on .icon path:nth-child(4){animation-delay:.4s}
+  @keyframes wave{0%,100%{opacity:.25}50%{opacity:1}}
+  .rede-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px}
+  .badge{font-size:12px;color:var(--red)}
+  .badge.on{color:var(--cyan)}
+  .rede-grid{display:grid;grid-template-columns:1fr 1fr 2fr;gap:20px;align-items:center}
+  .rede-grid.off .big{color:var(--dim)}
+  .unit{font-size:15px;font-weight:500;color:var(--dim)}
+  .loads{display:flex;gap:8px;flex-wrap:wrap}
+  .load{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--dim)}
+  .load i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+  .load.on{color:var(--text);border-color:var(--cyan)}
+  .load.on i{background:var(--cyan);box-shadow:0 0 0 3px var(--cyan-dim)}
+  @media(max-width:800px){.rede-grid{grid-template-columns:1fr 1fr}.loads{grid-column:span 2}}
+  .auto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:16px}
+  .cfg{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;font-size:13px;color:var(--dim)}
+  .cfg label{display:flex;flex-direction:column;gap:6px}
+  .cfg input{width:150px;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit}
+  .cfg .btn{margin-top:0;width:auto;padding:9px 20px}
+  @media(max-width:800px){.auto-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div><h1>Usina Reversível — Painel de Controle</h1><p>ESP32 · Protótipo</p></div>
+    <div class="conn" id="conn">● Conectando…</div>
+  </header>
+
+  <div class="hero">
+    <div>
+      <div class="label">Modo de operação</div>
+      <div class="mode-pill"><span class="dot aguardando" id="modeDot"></span><span id="modeText">Aguardando</span></div>
+      <div class="sub" id="modeSub">Aguardando dados do sistema...</div>
+    </div>
+    <div class="hero-v">
+      <div class="label">Tensão do painel solar</div>
+      <div class="value" id="panelV">--<span>V</span></div>
+      <div class="bar"><div class="fill" id="panelFill" style="width:0"></div><div class="marker"></div></div>
+    </div>
+  </div>
+
+  <div class="card" id="autoCard" style="margin-bottom:16px">
+    <div class="rede-head">
+      <div class="label" style="margin:0">Controle do sistema</div>
+      <div class="seg" id="modeSeg">
+        <button data-m="auto">Automático</button>
+        <button data-m="manual" class="on">Manual</button>
+      </div>
+    </div>
+    <div id="autoBox" style="display:none">
+      <div class="auto-grid">
+        <div><div class="label">Geração solar (lux)</div><div class="big" id="genMW">--</div></div>
+        <div><div class="label">Consumo (chaves)</div><div class="big" id="consMW">--</div></div>
+        <div><div class="label">Saldo (geração − consumo)</div><div class="big" id="saldoMW">--</div></div>
+      </div>
+      <div class="cfg">
+        <label>Lux = 100 MW de geração <input type="number" id="cfgLux" min="1" step="100"></label>
+        <label>Déficit para abrir a 2ª comporta (MW) <input type="number" id="cfgDef" min="1" max="100"></label>
+        <button class="btn" id="cfgSave">Salvar</button>
+      </div>
+      <div class="note">Habilite os geradores pelos botões nos cards das comportas. A bomba liga se a geração for maior que o consumo + 10 MW (bomba).</div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- BOMBA -->
+    <div class="card c2 pump" id="pumpCard">
+      <div class="label">Bomba</div>
+      <div class="row">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M12 10V3M13.7 13l6 3.5M10.3 13l-6 3.5"/></svg></div>
+        <div class="big" id="pumpState">Desligada</div>
+      </div>
+      <div class="note" id="pumpNote">Sem superprodução solar ou reservatório cheio</div>
+    </div>
+
+    <!-- RESERVATÓRIO SUPERIOR -->
+    <div class="card c2">
+      <div class="label">Reservatório superior</div>
+      <div class="row">
+        <div class="tank" id="tankTop"><div class="mark full"></div><div class="mark lowm"></div><div class="water" id="waterTop"></div></div>
+        <div>
+          <div class="big" id="topState">--</div>
+          <ul class="sensors">
+            <li class="sensor" id="sFull"><i></i><span id="sFullT">Sensor cheio</span></li>
+            <li class="sensor" id="sLow"><i></i><span id="sLowT">Sensor quase vazio</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESERVATÓRIO INFERIOR -->
+    <div class="card c2">
+      <div class="label">Reservatório inferior</div>
+      <div class="row">
+        <div class="tank nosensor" id="tankBot"><div class="water" id="waterBot"></div></div>
+        <div>
+          <div class="big" id="botState">--</div>
+          <div class="note">Sem sensor próprio: considerado cheio quando o superior chega em quase vazio (os dois contatos fechados)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPORTA 1 + GERADOR 1 -->
+    <div class="card c2" id="g1">
+      <div class="gate-head">
+        <div><div class="label">Comporta 1 · válvula solenoide</div><div class="big" id="v1State">Fechada</div></div>
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path class="pipe" d="M2 12h20"/><path class="gate-line" stroke="currentColor" stroke-width="3" d="M12 5v14"/></svg></div>
+      </div>
+      <button class="btn active" id="btnV1">Desabilitar gerador 1</button>
+      <div class="note" id="v1Note">Acionamento pelo botão virtual</div>
+      <div class="gen">
+        <div><div class="label" style="margin-bottom:6px">Gerador 1</div><div class="v" id="g1V">0.0<span>V</span></div><div class="note" id="g1MW" style="margin-top:4px">0.00 MW</div></div>
+        <div class="bar"><div class="fill" id="g1Fill" style="width:0"></div></div>
+      </div>
+    </div>
+
+    <div class="card c2 boost" id="boostCard">
+      <div class="label">Bomba de pressão</div>
+      <div class="row">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20v-5"/><path d="M8.5 12.5a5 5 0 0 1 7 0"/><path d="M5.5 9.5a9 9 0 0 1 13 0"/><path d="M2.5 6.5a13 13 0 0 1 19 0"/></svg></div>
+        <div class="big" id="boostState">Desligada</div>
+      </div>
+      <div class="note" id="boostNote2">Liga ao abrir uma comporta na geração</div>
+    </div>
+
+    <!-- COMPORTA 2 + GERADOR 2 -->
+    <div class="card c2" id="g2">
+      <div class="gate-head">
+        <div><div class="label">Comporta 2 · válvula solenoide</div><div class="big" id="v2State">Fechada</div></div>
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path class="pipe" d="M2 12h20"/><path class="gate-line" stroke="currentColor" stroke-width="3" d="M12 5v14"/></svg></div>
+      </div>
+      <button class="btn" id="btnV2">Habilitar gerador 2</button>
+      <div class="note" id="v2Note">Acionamento pelo botão virtual</div>
+      <div class="gen">
+        <div><div class="label" style="margin-bottom:6px">Gerador 2</div><div class="v" id="g2V">0.0<span>V</span></div><div class="note" id="g2MW" style="margin-top:4px">0.00 MW</div></div>
+        <div class="bar"><div class="fill" id="g2Fill" style="width:0"></div></div>
+      </div>
+    </div>
+
+    <div class="card c2"><div class="label">Tempo em operação</div><div class="big" id="uptime">00:00:00</div></div>
+    <div class="card c2"><div class="label">Ciclos completos</div><div class="big" id="cycles">0</div></div>
+    <div class="card c2"><div class="label">Potência hidrelétrica</div><div class="big" id="hidMW">0.00 MW</div><div class="note">Soma dos geradores · 12 V = 5 MW cada</div></div>
+  </div>
+
+  <div class="card" id="redeCard" style="margin-bottom:16px">
+    <div class="rede-head">
+      <div class="label" style="margin:0">Consumo da rede e geração solar</div>
+      <div class="badge" id="redeBadge">● ESP de consumo offline</div>
+    </div>
+    <div class="rede-grid off" id="redeGrid">
+      <div><div class="label">Consumo</div><div class="big" id="redeW">--</div></div>
+      <div><div class="label">Luminosidade</div><div class="big" id="redeLux">--</div></div>
+      <div class="loads" id="redeLoads"></div>
+    </div>
+  </div>
+
+  <div class="card" id="manualCard" style="display:none;margin-bottom:16px">
+    <div class="label">Controle manual · modo de teste</div>
+    <div class="manual-row">
+      <button class="btn" id="bPump">Ligar bomba</button>
+      <button class="btn" id="bV1">Ligar comporta 1</button>
+      <button class="btn" id="bV2">Ligar comporta 2</button>
+      <button class="btn" id="bBoost">Ligar bomba de pressão</button>
+      <button class="btn danger" id="bOff">Desligar tudo</button>
+    </div>
+    <div class="dur">Duração de cada acionamento (máx. 180 s): <input type="number" id="dur" min="1" max="180" value="10"> s</div>
+    <div class="note">Cada saída desliga sozinha no fim do tempo. A bomba não liga com o sensor cheio aberto, e tudo desliga se a conexão com o dashboard cair.</div>
+    <div class="note" id="manualMsg" style="color:var(--amber)"></div>
+  </div>
+
+  <div class="card" id="diagCard" style="display:none;margin-bottom:16px">
+    <div class="label">Diagnóstico das entradas (validação dos pinos) · sensor aberto = água passou do nível</div>
+    <table class="diag" id="diagTable"></table>
+  </div>
+
+  <div class="chart-panel">
+    <div class="head">
+      <h2>Histórico de tensões</h2>
+      <div class="seg" id="seg">
+        <button data-s="60">1 min</button>
+        <button data-s="300" class="on">5 min</button>
+        <button data-s="900">15 min</button>
+        <button data-s="3600">1 h</button>
+      </div>
+      <div class="legend">
+        <span><span class="sw" style="background:#F2A365"></span>Painel solar</span>
+        <span><span class="sw" style="background:#4ECDC4"></span>Gerador 1</span>
+        <span><span class="sw" style="background:#B39DDB"></span>Gerador 2</span>
+        <span><span class="sw" style="background:#244057"></span>Limiar (12V)</span>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  </div>
+
+  <footer>Dados em tempo real do ESP32 · atualização a cada 1 s</footer>
+</div>
+
+<script>
+/*
+  CONTRATO DE DADOS (JSON que o ESP32 deve enviar via WebSocket):
+  {
+    "mode":      "bombeando" | "gerando" | "aguardando",
+    "panelV":    13.4,     // tensão do painel (V)
+    "pump":      true,     // bomba ligada?
+    "valve1":    false,    // comporta 1 aberta?
+    "valve2":    false,    // comporta 2 aberta?
+    "boost":     false,    // bomba de pressão ligada?
+    "gen1V":     0.0,      // tensão do gerador 1 (V)
+    "gen2V":     0.0,      // tensão do gerador 2 (V)
+    "fullSensorOpen": false, // contato do sensor "cheio" ABERTO? (aberto = água passou desse nível)
+    "lowSensorOpen":  false, // contato do sensor "quase vazio" ABERTO? (aberto = água acima desse nível)
+    "hab1":      true,     // gerador/comporta 1 habilitado (automático)?
+    "hab2":      false,    // gerador/comporta 2 habilitado (automático)?
+    "uptime":    1234,     // segundos desde o boot
+    "cycles":    3         // ciclos completos
+  }
+  Leitura dos sensores: ambos fechados = Quase vazio | só "quase vazio" aberto = Intermediário | ambos abertos = Cheio
+  ("cheio" aberto com "quase vazio" fechado é impossível -> erro de sensores).
+  Comando dashboard -> ESP32:  {"cmd":"valve2","value":true}   (ver sendCommand)
+  O ESP32 responde em /data (esse JSON) e o dashboard consulta a cada 1 s.
+  Campos extras: auto, why, genMW, consMW, gen1MW, gen2MW, hidMW, luxRef, deficit2 [MW] (automático); left{}, mv[], pins{}, msg (manual).
+*/
+
+const $ = id => document.getElementById(id);
+let lastHab1 = true, lastHab2 = false;
+$('btnV1').onclick = () => sendCommand({ cmd: 'hab1', value: !lastHab1 });
+$('btnV2').onclick = () => sendCommand({ cmd: 'hab2', value: !lastHab2 });
+/* ----- Histórico do gráfico -----
+   rangeS     = janela mostrada (segundos); os botões 1 min / 5 min / 15 min / 1 h mudam isso
+   MAX_HIST_S = quanto histórico o navegador guarda (deve ser >= o maior botão)
+   O histórico fica no navegador: ao recarregar a página ele recomeça. */
+let rangeS = 300;
+const MAX_HIST_S = 3600;
+const hist = [];   // { t: instante (ms), p: painel, g1: gerador 1, g2: gerador 2 }
+
+const cv = $('chart'), cx = cv.getContext('2d');
+function fmtAgo(sec) {
+  if (sec <= 0) return 'agora';
+  return sec >= 60 ? '-' + Math.round(sec / 60) + ' min' : '-' + Math.round(sec) + ' s';
+}
+
+function drawChart() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  cv.width = w * dpr; cv.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const L = 34, T = 8, B = 22, pw = w - L - 8, ph = h - T - B;
+  const t0 = Date.now() - rangeS * 1000;
+  const Y = v => T + ph - (Math.min(v, 18) / 18) * ph;
+  const X = t => L + (t - t0) / (rangeS * 1000) * pw;
+
+  cx.font = '11px Inter, sans-serif'; cx.fillStyle = '#8FA5B8'; cx.lineWidth = 1;
+
+  // grade horizontal (tensão)
+  cx.textBaseline = 'middle'; cx.textAlign = 'left';
+  [0, 6, 12, 18].forEach(v => {
+    cx.strokeStyle = '#1a3247'; cx.beginPath(); cx.moveTo(L, Y(v)); cx.lineTo(L + pw, Y(v)); cx.stroke();
+    cx.fillText(v + 'V', 0, Y(v));
+  });
+
+  // eixo do tempo
+  cx.textBaseline = 'top';
+  [0, .25, .5, .75, 1].forEach(f => {
+    const x = L + f * pw;
+    cx.strokeStyle = '#1a3247'; cx.beginPath(); cx.moveTo(x, T); cx.lineTo(x, T + ph); cx.stroke();
+    cx.textAlign = f === 0 ? 'left' : f === 1 ? 'right' : 'center';
+    cx.fillText(fmtAgo(rangeS * (1 - f)), x, T + ph + 6);
+  });
+  cx.textAlign = 'left';
+
+  // limiar de 12 V
+  cx.strokeStyle = '#4a6a85'; cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(L, Y(12)); cx.lineTo(L + pw, Y(12)); cx.stroke(); cx.setLineDash([]);
+
+  // séries (a linha é interrompida se ficou mais de 5 s sem dados)
+  [['p', '#F2A365'], ['g1', '#4ECDC4'], ['g2', '#B39DDB']].forEach(([k, c]) => {
+    cx.strokeStyle = c; cx.lineWidth = 2; cx.beginPath();
+    let started = false, ult = 0;
+    hist.forEach(pt => {
+      if (pt.t < t0) return;
+      const x = X(pt.t), y = Y(pt[k]);
+      if (!started || pt.t - ult > 5000) { cx.moveTo(x, y); started = true; } else { cx.lineTo(x, y); }
+      ult = pt.t;
+    });
+    cx.stroke();
+  });
+}
+window.addEventListener('resize', drawChart);
+document.querySelectorAll('#seg button').forEach(btn => btn.onclick = () => {
+  rangeS = +btn.dataset.s;
+  document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === btn));
+  drawChart();
+});
+drawChart();   // desenha a grade vazia ao abrir a página
+
+const fmtTime = s => [Math.floor(s/3600), Math.floor(s%3600/60), s%60].map(n => String(Math.floor(n)).padStart(2,'0')).join(':');
+
+function updateDashboard(d) {
+  // Hero
+  $('modeDot').className = 'dot ' + d.mode;
+  const open = (d.valve1 ? 1 : 0) + (d.valve2 ? 1 : 0);
+  const modes = {
+    bombeando:  ['Bombeando',  'Superprodução solar — bomba enchendo o reservatório superior'],
+    gerando:    ['Gerando',    open === 2 ? 'Duas comportas abertas — geração máxima' : 'Uma comporta aberta — geração parcial'],
+    aguardando: ['Aguardando', 'Reservatório quase vazio e sem superprodução solar'],
+    erro:       ['Erro', 'Sensores de nível incoerentes — verifique a fiação']
+  };
+  $('modeText').textContent = modes[d.mode][0];
+  $('modeSub').textContent = (d.mode === 'aguardando' && (d.fullSensorOpen || d.lowSensorOpen))
+    ? 'Comportas fechadas — aguardando solicitação ou superprodução solar' : modes[d.mode][1];
+  $('panelV').innerHTML = d.panelV.toFixed(1) + '<span>V</span>';
+  $('panelFill').style.width = Math.min(100, d.panelV / 18 * 100) + '%';
+
+  // Bomba
+  $('pumpCard').classList.toggle('on', d.pump);
+  $('pumpState').textContent = d.pump ? 'Ligada' : 'Desligada';
+  $('pumpNote').textContent = d.pump ? 'Bombeando água para o reservatório superior' : 'Sem superprodução solar ou reservatório cheio';
+
+  // Reservatório superior — contato ABERTO = água passou daquele nível
+  const f = d.fullSensorOpen, l = d.lowSensorOpen;
+  const err = f && !l;            // "cheio" aberto com "quase vazio" fechado: impossível
+  const isLow = !f && !l;         // água abaixo dos dois sensores
+  $('topState').textContent = err ? 'Verificar sensores' : f ? 'Cheio' : l ? 'Intermediário' : 'Quase vazio';
+  $('sFull').className = 'sensor' + (f ? ' on' : '');
+  $('sLow').className  = 'sensor' + (l ? ' on' : '');
+  $('sFullT').textContent = 'Sensor cheio: ' + (f ? 'aberto' : 'fechado');
+  $('sLowT').textContent  = 'Sensor quase vazio: ' + (l ? 'aberto' : 'fechado');
+  $('waterTop').style.height = (f && l ? 92 : isLow ? 16 : 55) + '%';
+  $('tankTop').classList.toggle('low', isLow);
+
+  // Reservatório inferior (inferido): cheio quando o superior está quase vazio
+  $('botState').textContent = isLow ? 'Cheio' : 'Não cheio';
+  $('waterBot').style.height = (isLow ? 92 : 0) + '%';
+
+  // Comportas + geradores
+  [[1, d.valve1, d.gen1V], [2, d.valve2, d.gen2V]].forEach(([n, v, g]) => {
+    $('g' + n).classList.toggle('on', v);
+    $('v' + n + 'State').textContent = v ? 'Aberta' : 'Fechada';
+    $('g' + n + 'V').innerHTML = g.toFixed(1) + '<span>V</span>';
+    $('g' + n + 'MW').textContent = (+(n === 1 ? d.gen1MW : d.gen2MW) || 0).toFixed(2) + ' MW';
+    $('g' + n + 'Fill').style.width = Math.min(100, g / 12 * 100) + '%';
+  });
+
+  lastHab1 = d.hab1; lastHab2 = d.hab2;
+  [[1, d.hab1, d.valve1], [2, d.hab2, d.valve2]].forEach(([n, hab, aberta]) => {
+    $('btnV' + n).classList.toggle('active', hab);
+    $('btnV' + n).textContent = (hab ? 'Desabilitar' : 'Habilitar') + ' gerador ' + n;
+    $('v' + n + 'Note').textContent = aberta ? 'Aberta pela automação (geração)'
+      : hab ? 'Habilitado — abre conforme a necessidade de geração' : 'Gerador desabilitado';
+  });
+
+  // Gadget da bomba de pressão
+  $('boostCard').classList.toggle('on', d.boost);
+  $('boostState').textContent = d.boost ? 'Ligada' : 'Desligada';
+  $('boostNote2').textContent = d.boost
+    ? 'Pressurizando · ' + (d.valve1 && d.valve2 ? 'comportas 1 e 2 abertas' : 'comporta ' + (d.valve1 ? '1' : '2') + ' aberta')
+    : 'Liga ao abrir uma comporta na geração';
+
+  $('uptime').textContent = fmtTime(d.uptime);
+  $('cycles').textContent = d.cycles;
+  $('hidMW').textContent = (+d.hidMW || 0).toFixed(2) + ' MW';
+
+  // Gráfico
+  const agora = Date.now();
+  hist.push({ t: agora, p: d.panelV, g1: d.gen1V, g2: d.gen2V });
+  while (hist.length && agora - hist[0].t > MAX_HIST_S * 1000) hist.shift();
+  drawChart();
+}
+
+/* ===== COMUNICAÇÃO COM O ESP32 ===== */
+let busy = false;
+
+function setConn(ok) {
+  const c = $('conn');
+  c.textContent = ok ? '● Conectado ao ESP32' : '● Sem conexão com o ESP32';
+  c.style.color = ok ? 'var(--cyan)' : 'var(--red)';
+}
+
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch('/data', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const d = await r.json();
+    updateDashboard(d);
+    atualizarExtras(d);
+    setConn(true);
+  } catch (e) { setConn(false); }
+  busy = false;
+}
+
+async function sendCommand(c) {
+  const q = Object.entries(c).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  try { await fetch('/cmd?' + q, { cache: 'no-store', signal: AbortSignal.timeout(3000) }); }
+  catch (e) { setConn(false); }
+  poll();
+}
+
+/* ----- modo de teste: controle manual + diagnóstico ----- */
+const dur = () => Math.max(1, Math.min(180, parseInt($('dur').value) || 10));
+[['bPump', 'pump'], ['bV1', 'v1'], ['bV2', 'v2'], ['bBoost', 'boost']].forEach(([id, k]) => {
+  $(id).onclick = () => sendCommand({ cmd: k, s: $(id).classList.contains('active') ? 0 : dur() });
+});
+$('bOff').onclick = () => sendCommand({ cmd: 'all', s: 0 });
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => sendCommand({ cmd: 'modo', value: b.dataset.m }));
+$('cfgSave').onclick = async () => {
+  await sendCommand({ cmd: 'lux100', value: $('cfgLux').value });
+  await sendCommand({ cmd: 'deficit2', value: $('cfgDef').value });
+};
+
+function atualizarExtras(d) {
+  const t = d.auto === false;      // true = modo manual
+  $('manualCard').style.display = t ? '' : 'none';
+  $('diagCard').style.display = t ? '' : 'none';
+  $('btnV1').style.display = t ? 'none' : '';
+  $('v1Note').style.display = t ? 'none' : '';
+  $('btnV2').style.display = t ? 'none' : '';
+  $('v2Note').style.display = t ? 'none' : '';
+  // seletor de modo e painel da lógica automática
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'auto') === !!d.auto));
+  $('autoBox').style.display = d.auto ? '' : 'none';
+  if (d.auto) {
+    const mw = v => v == null ? '--' : (Math.round(v * 10) / 10) + ' MW';
+    const saldo = (d.genMW == null || d.consMW == null) ? null : d.genMW - d.consMW;
+    $('genMW').textContent = mw(d.genMW);
+    $('consMW').textContent = mw(d.consMW);
+    $('saldoMW').textContent = saldo == null ? '--' : (saldo > 0 ? '+' : '') + mw(saldo);
+    $('saldoMW').style.color = saldo == null ? '' : saldo >= 0 ? 'var(--cyan)' : 'var(--amber)';
+    if (document.activeElement !== $('cfgLux')) $('cfgLux').value = d.luxRef;
+    if (document.activeElement !== $('cfgDef')) $('cfgDef').value = d.deficit2;
+    if (d.why) $('modeSub').textContent = d.why;
+  }
+  if (!t) return;
+
+  $('modeSub').textContent = 'Modo manual — saídas acionadas pelos botões, com tempo limite de até 3 min';
+  const L = d.left || {};
+  [['bPump', 'pump', 'Bomba'], ['bV1', 'v1', 'Comporta 1'], ['bV2', 'v2', 'Comporta 2'], ['bBoost', 'boost', 'Bomba de pressão']].forEach(([id, k, nome]) => {
+    const on = (L[k] || 0) > 0;
+    $(id).classList.toggle('active', on);
+    $(id).textContent = on ? nome + ' ligada · ' + L[k] + ' s (clique para desligar)' : 'Ligar ' + nome.toLowerCase();
+  });
+  $('manualMsg').textContent = d.msg || '';
+
+  const p = d.pins, mv = d.mv;
+  const rows = [
+    ['Painel · GPIO ' + p.panel,         mv[0] + ' mV no pino', d.panelV.toFixed(2) + ' V'],
+    ['Gerador 1 · GPIO ' + p.g1,         mv[1] + ' mV no pino', d.gen1V.toFixed(2) + ' V'],
+    ['Gerador 2 · GPIO ' + p.g2,         mv[2] + ' mV no pino', d.gen2V.toFixed(2) + ' V'],
+    ['Sensor cheio · GPIO ' + p.full,    '', d.fullSensorOpen ? 'aberto' : 'fechado'],
+    ['Sensor quase vazio · GPIO ' + p.low, '', d.lowSensorOpen ? 'aberto' : 'fechado']
+  ];
+  $('diagTable').innerHTML = rows.map(r =>
+    '<tr><td>' + r[0] + '</td><td style="color:var(--dim)">' + r[1] + '</td><td>' + r[2] + '</td></tr>').join('');
+}
+
+/* ----- Consumo da rede e luminosidade (ESP secundário, via /rede) ----- */
+const NCARGAS = 5;
+let busyRede = false;
+
+function renderCargas(c) {
+  let h = '';
+  for (let i = 0; i < NCARGAS; i++) h += '<div class="load' + (c[i] === '1' ? ' on' : '') + '"><i></i>Carga ' + (i + 1) + '</div>';
+  $('redeLoads').innerHTML = h;
+}
+
+function mostrarRede(d, online) {
+  $('redeBadge').textContent = online ? '● ESP de consumo online' : '● ESP de consumo offline';
+  $('redeBadge').className = 'badge' + (online ? ' on' : '');
+  $('redeGrid').classList.toggle('off', !online);
+  $('redeW').innerHTML = online ? Math.round(d.w) + '<span class="unit"> W</span>' : '--';
+  $('redeLux').innerHTML = !online ? '--'
+    : d.lux < 0 ? '<span class="unit">sem leitura</span>'
+    : d.lux.toFixed(1) + '<span class="unit"> lux</span>';
+  renderCargas(online ? d.c : '00000');
+}
+
+async function pollRede() {
+  if (busyRede) return;
+  busyRede = true;
+  try {
+    const r = await fetch('/rede', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const d = await r.json();
+    mostrarRede(d, !!d.online);
+  } catch (e) { mostrarRede({}, false); }
+  busyRede = false;
+}
+renderCargas('00000');
+
+setInterval(poll, 1000);
+poll();
+setInterval(pollRede, 1000);
+pollRede();
+</script>
+</body>
+</html>
