@@ -215,7 +215,7 @@ def conectar_wifi():
 
 def reiniciar_wifi():
     """Derruba e refaz a interface Wi-Fi quando há falhas seguidas."""
-    log("Reiniciando Wi-Fi...")
+    log("Reiniciando Wi-Fi....")
     led.value(0)
     try:
         wlan.disconnect()
